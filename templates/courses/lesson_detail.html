@@ -1,0 +1,266 @@
+{% extends 'base.html' %}
+{% block title %}{{ lesson.title }} - C++ Bareng Bran{% endblock %}
+
+{% block content %}
+<!-- Breadcrumb -->
+<div class="mb-6 text-sm text-slate-400 flex items-center gap-2">
+    <a href="{% url 'course_list' %}" class="hover:text-indigo-400">&larr; Semua Section</a>
+    <span>/</span>
+    <span class="text-indigo-400 font-medium">Section {{ lesson.module.order }}: {{ lesson.module.title }}</span>
+</div>
+
+<!-- Judul Materi -->
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+    <h1 class="text-3xl font-bold text-white">{{ lesson.title }}</h1>
+    <form action="{% url 'toggle_lesson_complete' lesson.slug %}" method="post">
+        {% csrf_token %}
+        {% if is_completed %}
+            <button type="submit" class="px-4 py-2 rounded-lg text-sm font-semibold bg-emerald-600/20 text-emerald-400 border border-emerald-500/50 hover:bg-emerald-600/30 transition">
+                ✓ Sudah Selesai
+            </button>
+        {% else %}
+            <button type="submit" class="px-4 py-2 rounded-lg text-sm font-semibold bg-slate-800 text-slate-200 border border-slate-700 hover:border-emerald-500 hover:text-emerald-400 transition">
+                Tandai Selesai
+            </button>
+        {% endif %}
+    </form>
+</div>
+
+<!-- Area Video Pembelajaran -->
+<div class="mb-8">
+    {% if lesson.video_embed_url %}
+        <div class="aspect-video w-full rounded-2xl overflow-hidden border border-slate-800 bg-black shadow-xl">
+            <iframe class="w-full h-full"
+                    src="{{ lesson.get_embed_url }}"
+                    title="{{ lesson.title }}"
+                    frameborder="0"
+                    referrerpolicy="strict-origin-when-cross-origin"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                    allowfullscreen>
+            </iframe>
+        </div>
+    {% else %}
+        <div class="rounded-2xl border border-dashed border-slate-700 bg-slate-900/60 p-8 text-center">
+            <p class="text-slate-300 font-medium">🎬 Video Pembelajaran Belum Diisi</p>
+            <p class="text-xs text-slate-500 mt-1">
+                {% if user.is_staff %}
+                    Buka <strong>Admin Panel &rarr; Lessons &rarr; {{ lesson.title }}</strong> lalu tempel link embed YouTube (format: <code>https://www.youtube.com/embed/ID_VIDEO</code>).
+                {% else %}
+                    Video untuk materi ini sedang disiapkan oleh instruktur.
+                {% endif %}
+            </p>
+        </div>
+    {% endif %}
+</div>
+
+<!-- Area Pemaparan Materi Teks (Markdown) -->
+<article class="bg-slate-900 border border-slate-800 rounded-2xl p-6 sm:p-10 mb-8
+                prose prose-invert prose-indigo max-w-none
+                prose-pre:bg-[#282c34] prose-pre:border prose-pre:border-slate-700 prose-pre:rounded-xl">
+    {{ content_html|safe }}
+</article>
+
+<!-- Area Code Challenge (Di Akhir Materi) -->
+{% if challenge %}
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/theme/dracula.min.css">
+<style>
+    .CodeMirror {
+        height: 320px;
+        font-size: 14px;
+        border-radius: 0.75rem;
+        border: 1px solid #334155;
+    }
+</style>
+
+<div class="bg-gradient-to-br from-indigo-950/60 to-slate-900 border border-indigo-500/40 rounded-2xl p-6 sm:p-8 mb-8">
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div class="flex items-center gap-2 text-amber-400 text-xs font-bold uppercase tracking-wider">
+            <span>💻 Code Challenge</span>
+        </div>
+        {% if challenge_passed %}
+            <span id="challenge-badge" class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/40">
+                ✓ Challenge Lulus
+            </span>
+        {% else %}
+            <span id="challenge-badge" class="px-3 py-1 rounded-full text-xs font-bold bg-slate-800 text-slate-400 border border-slate-700">
+                Belum Lulus
+            </span>
+        {% endif %}
+    </div>
+
+    <h2 class="text-2xl font-bold text-white mb-2">{{ challenge.title }}</h2>
+    <p class="text-slate-300 text-sm mb-5 leading-relaxed whitespace-pre-line">{{ challenge.instructions }}</p>
+
+    <!-- Editor C++ -->
+    <div class="mb-4">
+        <textarea id="cpp-editor"></textarea>
+    </div>
+
+    <!-- Tombol Aksi -->
+    <div class="flex flex-wrap items-center gap-3">
+        <button id="run-code-btn" type="button"
+                class="bg-indigo-600 hover:bg-indigo-500 disabled:bg-indigo-800 disabled:cursor-wait text-white px-5 py-2.5 rounded-lg text-sm font-semibold transition flex items-center gap-2">
+            <span>▶ Jalankan &amp; Uji Kode</span>
+        </button>
+        <button id="reset-code-btn" type="button"
+                class="bg-slate-800 hover:bg-slate-700 text-slate-300 px-4 py-2.5 rounded-lg text-sm font-medium border border-slate-700 transition">
+            Reset Kode
+        </button>
+        <span id="loading-text" class="hidden text-xs text-indigo-300 animate-pulse">
+            Sedang meng-compile &amp; menguji kode C++...
+        </span>
+    </div>
+
+    <!-- Panel Hasil Pengujian -->
+    <div id="result-box" class="hidden mt-6 space-y-3"></div>
+</div>
+
+{{ initial_code|json_script:"initial-code-data" }}
+{{ challenge.starter_code|json_script:"starter-code-data" }}
+{% endif %}
+
+<!-- Navigasi Sebelumnya / Selanjutnya -->
+<div class="flex justify-between items-center pt-6 border-t border-slate-800">
+    {% if prev_lesson %}
+        <a href="{% url 'lesson_detail' prev_lesson.slug %}" class="text-sm text-slate-300 hover:text-indigo-400 font-medium">
+            &larr; {{ prev_lesson.title }}
+        </a>
+    {% else %}
+        <span></span>
+    {% endif %}
+
+    {% if next_lesson %}
+        <a href="{% url 'lesson_detail' next_lesson.slug %}" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-semibold transition">
+            Lanjut: {{ next_lesson.title }} &rarr;
+        </a>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{% if challenge %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/clike/clike.min.js"></script>
+<script>
+    const initialCode = JSON.parse(document.getElementById('initial-code-data').textContent);
+    const starterCode = JSON.parse(document.getElementById('starter-code-data').textContent);
+
+    const editor = CodeMirror.fromTextArea(document.getElementById('cpp-editor'), {
+        mode: "text/x-c++src",
+        theme: "dracula",
+        lineNumbers: true,
+        indentUnit: 4,
+        tabSize: 4,
+        indentWithTabs: false,
+    });
+    editor.setValue(initialCode);
+
+    // Tombol Reset ke starter code
+    document.getElementById('reset-code-btn').addEventListener('click', () => {
+        if (confirm("Reset kode kembali ke template awal?")) {
+            editor.setValue(starterCode);
+        }
+    });
+
+    // Helper untuk mencegah HTML injection pada tampilan output
+    function escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+
+    // Tombol Jalankan & Uji Kode
+    const runBtn = document.getElementById('run-code-btn');
+    const loadingText = document.getElementById('loading-text');
+    const resultBox = document.getElementById('result-box');
+    const badge = document.getElementById('challenge-badge');
+
+    runBtn.addEventListener('click', async () => {
+        runBtn.disabled = true;
+        loadingText.classList.remove('hidden');
+        resultBox.classList.add('hidden');
+        resultBox.innerHTML = '';
+
+        try {
+            const response = await fetch("{% url 'submit_challenge' challenge.id %}", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "X-CSRFToken": "{{ csrf_token }}"
+                },
+                body: JSON.stringify({ code: editor.getValue() })
+            });
+
+            const data = await response.json();
+            resultBox.classList.remove('hidden');
+
+            if (!response.ok) {
+                resultBox.innerHTML = `<div class="p-4 rounded-xl bg-rose-950/70 border border-rose-500 text-rose-200 text-sm">${escapeHtml(data.error || 'Terjadi kesalahan.')}</div>`;
+                return;
+            }
+
+            // Banner status utama
+            if (data.all_passed) {
+                badge.className = "px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/40";
+                badge.textContent = "✓ Challenge Lulus";
+                resultBox.innerHTML += `
+                    <div class="p-4 rounded-xl bg-emerald-950/70 border border-emerald-500 text-emerald-200 text-sm font-semibold">
+                        🎉 Keren! Semua Test Case lulus! Materi ini otomatis ditandai selesai.
+                    </div>`;
+            } else {
+                resultBox.innerHTML += `
+                    <div class="p-4 rounded-xl bg-rose-950/70 border border-rose-500 text-rose-200 text-sm font-semibold">
+                        ❌ Belum tepat. Cek detail hasil pengujian di bawah ini lalu perbaiki kodemu.
+                    </div>`;
+            }
+
+            // Detail setiap test case
+            data.results.forEach(item => {
+                const borderColor = item.passed ? 'border-emerald-500/40 bg-slate-950/80' : 'border-rose-500/40 bg-slate-950/80';
+                const statusBadge = item.passed
+                    ? '<span class="text-emerald-400 font-bold text-xs">✓ LULUS</span>'
+                    : '<span class="text-rose-400 font-bold text-xs">✗ GAGAL</span>';
+
+                let detailHtml = '';
+                if (item.error) {
+                    detailHtml = `<pre class="mt-2 p-3 rounded-lg bg-rose-950/60 text-rose-200 text-xs overflow-x-auto">${escapeHtml(item.error)}</pre>`;
+                } else {
+                    detailHtml = `
+                        <div class="grid sm:grid-cols-3 gap-2 mt-2 text-xs font-mono">
+                            <div class="p-2.5 rounded bg-slate-900 border border-slate-800">
+                                <div class="text-slate-400 mb-1">Input:</div>
+                                <pre class="text-slate-200 whitespace-pre-wrap">${escapeHtml(item.input || '-')}</pre>
+                            </div>
+                            <div class="p-2.5 rounded bg-slate-900 border border-slate-800">
+                                <div class="text-slate-400 mb-1">Output Diharapkan:</div>
+                                <pre class="text-emerald-300 whitespace-pre-wrap">${escapeHtml(item.expected)}</pre>
+                            </div>
+                            <div class="p-2.5 rounded bg-slate-900 border border-slate-800">
+                                <div class="text-slate-400 mb-1">Output Kodemu:</div>
+                                <pre class="${item.passed ? 'text-emerald-300' : 'text-rose-300'} whitespace-pre-wrap">${escapeHtml(item.actual || '(kosong)')}</pre>
+                            </div>
+                        </div>`;
+                }
+
+                resultBox.innerHTML += `
+                    <div class="p-4 rounded-xl border ${borderColor}">
+                        <div class="flex justify-between items-center">
+                            <span class="text-sm font-semibold text-white">Test Case #${item.case_number}</span>
+                            ${statusBadge}
+                        </div>
+                        ${detailHtml}
+                    </div>`;
+            });
+
+        } catch (err) {
+            resultBox.classList.remove('hidden');
+            resultBox.innerHTML = `<div class="p-4 rounded-xl bg-rose-950/70 border border-rose-500 text-rose-200 text-sm">Gagal mengirim kode ke server: ${escapeHtml(err.message)}</div>`;
+        } finally {
+            runBtn.disabled = false;
+            loadingText.classList.add('hidden');
+        }
+    });
+</script>
+{% endif %}
+{% endblock %}

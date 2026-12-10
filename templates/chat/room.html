@@ -1,0 +1,225 @@
+{% extends 'base.html' %}
+{% block title %}#{{ room_name }} - Obrolan C++ Bareng Bran{% endblock %}
+
+{% block content %}
+<div class="grid md:grid-cols-4 gap-6 h-[75vh] min-h-[520px]">
+
+    <!-- Sidebar Daftar Channel -->
+    <aside class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col justify-between">
+        <div>
+            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 px-2 mb-3">
+                Channel Obrolan
+            </h2>
+            <div class="space-y-1.5">
+                {% for key, info in rooms.items %}
+                    <a href="{% url 'chat_room' key %}"
+                       class="block px-3 py-2.5 rounded-xl text-sm font-medium transition {% if key == room_name %}bg-indigo-600/20 text-indigo-300 border border-indigo-500/40{% else %}text-slate-400 hover:bg-slate-800 hover:text-slate-200{% endif %}">
+                        # {{ key }}
+                        <p class="text-[11px] font-normal text-slate-400 mt-0.5 truncate">{{ info.name }}</p>
+                    </a>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="mt-4 p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200/90">
+            <span class="font-bold text-amber-400">⚡ Info:</span> Pesan dengan sorotan warna emas berasal langsung dari <strong>Developer / Instruktur</strong>.
+        </div>
+    </aside>
+
+    <!-- Area Chat Utama -->
+    <section class="md:col-span-3 bg-slate-900 border border-slate-800 rounded-2xl flex flex-col overflow-hidden">
+        <!-- Header Room -->
+        <div class="px-6 py-4 border-b border-slate-800 bg-slate-900/80 flex justify-between items-center">
+            <div>
+                <h1 class="text-lg font-bold text-white flex items-center gap-2">
+                    <span class="text-indigo-400">#</span> {{ room_info.name }}
+                </h1>
+                <p class="text-xs text-slate-400 mt-0.5">{{ room_info.desc }}</p>
+            </div>
+            <span class="text-[11px] px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> Live
+            </span>
+        </div>
+
+        <!-- Daftar Pesan -->
+        <div id="chat-messages" class="flex-grow overflow-y-auto p-6 space-y-4">
+            <!-- Diisi oleh JavaScript -->
+        </div>
+
+        <!-- Form Kirim Pesan -->
+        <form id="chat-form" class="p-4 border-t border-slate-800 bg-slate-950/60 flex gap-3 items-end">
+            {% csrf_token %}
+            <textarea id="chat-input" rows="1" required
+                      placeholder="Tulis pesan di #{{ room_name }}... (Enter untuk kirim, Shift+Enter untuk baris baru)"
+                      class="flex-grow bg-slate-800 border border-slate-700 focus:border-indigo-500 focus:outline-none rounded-xl px-4 py-2.5 text-sm text-white resize-none max-h-32"></textarea>
+            <button id="send-btn" type="submit"
+                    class="bg-indigo-600 hover:bg-indigo-500 disabled:bg-indigo-800 text-white px-5 py-2.5 rounded-xl text-sm font-semibold transition shrink-0">
+                Kirim
+            </button>
+        </form>
+    </section>
+
+</div>
+
+{{ initial_messages|json_script:"initial-messages-data" }}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const chatBox = document.getElementById('chat-messages');
+    const chatForm = document.getElementById('chat-form');
+    const chatInput = document.getElementById('chat-input');
+    const sendBtn = document.getElementById('send-btn');
+
+    const initialMessages = JSON.parse(document.getElementById('initial-messages-data').textContent);
+    const renderedIds = new Set();
+    let lastId = 0;
+
+    function escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+
+    function createMessageElement(msg) {
+        const wrapper = document.createElement('div');
+        wrapper.id = `msg-${msg.id}`;
+        wrapper.className = `flex flex-col ${msg.is_me ? 'items-end' : 'items-start'}`;
+
+        // Styling khusus Developer vs User biasa
+        let bubbleClass = '';
+        if (msg.is_dev) {
+            bubbleClass = 'bg-gradient-to-br from-amber-950/70 to-slate-900 border border-amber-500/60 shadow-lg shadow-amber-500/10 text-amber-50';
+        } else if (msg.is_me) {
+            bubbleClass = 'bg-indigo-600/25 border border-indigo-500/40 text-slate-100';
+        } else {
+            bubbleClass = 'bg-slate-800/90 border border-slate-700 text-slate-100';
+        }
+
+        const devBadge = msg.is_dev
+            ? `<span class="px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider rounded bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950">⚡ DEV</span>`
+            : '';
+
+        const deleteBtn = msg.can_delete
+            ? `<button onclick="deleteMessage(${msg.id})" class="text-[10px] text-slate-500 hover:text-rose-400 ml-2 transition" title="Hapus pesan">Hapus</button>`
+            : '';
+
+        wrapper.innerHTML = `
+            <div class="max-w-[85%] sm:max-w-[75%] rounded-2xl px-4 py-3 ${bubbleClass}">
+                <div class="flex items-center gap-2 mb-1 flex-wrap">
+                    <span class="text-xs font-bold ${msg.is_dev ? 'text-amber-400' : 'text-indigo-300'}">${escapeHtml(msg.username)}</span>
+                    ${devBadge}
+                    <span class="text-[10px] text-slate-400">${msg.date}, ${msg.time}</span>
+                    ${deleteBtn}
+                </div>
+                <p class="text-sm whitespace-pre-wrap break-words leading-relaxed">${escapeHtml(msg.message)}</p>
+            </div>
+        `;
+        return wrapper;
+    }
+
+    function appendMessages(msgs, forceScroll = false) {
+        if (!msgs.length) return;
+
+        // Hapus placeholder kosong jika ada
+        const emptyEl = document.getElementById('empty-chat-placeholder');
+        if (emptyEl) emptyEl.remove();
+
+        const isNearBottom = chatBox.scrollHeight - chatBox.scrollTop - chatBox.clientHeight < 120;
+
+        msgs.forEach(msg => {
+            if (!renderedIds.has(msg.id)) {
+                renderedIds.add(msg.id);
+                chatBox.appendChild(createMessageElement(msg));
+                if (msg.id > lastId) lastId = msg.id;
+            }
+        });
+
+        if (forceScroll || isNearBottom) {
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+    }
+
+    // Render pesan awal saat halaman dibuka
+    if (initialMessages.length === 0) {
+        chatBox.innerHTML = `
+            <div id="empty-chat-placeholder" class="h-full flex flex-col items-center justify-center text-center text-slate-500 text-sm">
+                <div class="text-3xl mb-2">💬</div>
+                <p>Belum ada obrolan di <strong>#{{ room_name }}</strong>.</p>
+                <p class="text-xs mt-1">Mulai percakapan pertama sekarang!</p>
+            </div>`;
+    } else {
+        appendMessages(initialMessages, true);
+    }
+
+    // Kirim pesan baru
+    async function handleSend() {
+        const text = chatInput.value.trim();
+        if (!text) return;
+
+        sendBtn.disabled = true;
+        try {
+            const resp = await fetch("{% url 'chat_send' room_name %}", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "X-CSRFToken": "{{ csrf_token }}"
+                },
+                body: JSON.stringify({ message: text })
+            });
+            const data = await resp.json();
+            if (resp.ok && data.message) {
+                chatInput.value = '';
+                chatInput.style.height = 'auto';
+                appendMessages([data.message], true);
+            } else {
+                alert(data.error || "Gagal mengirim pesan.");
+            }
+        } catch (err) {
+            alert("Koneksi terputus. Coba lagi.");
+        } finally {
+            sendBtn.disabled = false;
+            chatInput.focus();
+        }
+    }
+
+    chatForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        handleSend();
+    });
+
+    // Enter kirim pesan, Shift+Enter baris baru
+    chatInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            handleSend();
+        }
+    });
+
+    // Hapus pesan
+    window.deleteMessage = async function(msgId) {
+        if (!confirm("Hapus pesan ini?")) return;
+        const resp = await fetch(`/obrolan/api/delete/${msgId}/`, {
+            method: "POST",
+            headers: { "X-CSRFToken": "{{ csrf_token }}" }
+        });
+        if (resp.ok) {
+            const el = document.getElementById(`msg-${msgId}`);
+            if (el) el.remove();
+        }
+    };
+
+    // Auto-polling cek pesan baru setiap 2.5 detik
+    setInterval(async () => {
+        try {
+            const resp = await fetch(`{% url 'chat_fetch' room_name %}?last_id=${lastId}`);
+            if (resp.ok) {
+                const data = await resp.json();
+                appendMessages(data.messages, false);
+            }
+        } catch (err) {
+            // Abaikan error sementara saat polling
+        }
+    }, 2500);
+</script>
+{% endblock %}

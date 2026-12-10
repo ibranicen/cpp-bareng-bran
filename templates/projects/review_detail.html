@@ -1,0 +1,90 @@
+{% extends 'base.html' %}
+{% block title %}Review {{ submission.user.username }} - Dev Panel{% endblock %}
+
+{% block content %}
+<div class="mb-6">
+    <a href="{% url 'review_dashboard' %}" class="text-sm text-slate-400 hover:text-amber-400">
+        &larr; Kembali ke Panel Review
+    </a>
+</div>
+
+<div class="grid lg:grid-cols-3 gap-6">
+    <!-- Kolom Kiri: Kode Peserta -->
+    <div class="lg:col-span-2 space-y-6">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6">
+            <div class="text-xs text-slate-400 mb-1">
+                Project: <strong class="text-emerald-400">{{ submission.project.title }}</strong>
+            </div>
+            <h1 class="text-2xl font-bold text-white">Kiriman dari {{ submission.user.username }}</h1>
+            <p class="text-xs text-slate-400 mt-1">
+                {{ submission.user.email }} &bull; {{ submission.submitted_at|date:"d M Y, H:i" }}
+            </p>
+        </div>
+
+        {% if submission.code_text %}
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6">
+                <h2 class="text-sm font-bold uppercase text-indigo-400 mb-3">Kode C++ (Paste)</h2>
+                <pre class="rounded-xl overflow-x-auto border border-slate-800 text-sm"><code class="language-cpp">{{ submission.code_text }}</code></pre>
+            </div>
+        {% endif %}
+
+        {% if submission.code_file %}
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6">
+                <div class="flex justify-between items-center mb-3">
+                    <h2 class="text-sm font-bold uppercase text-emerald-400">File Unggahan</h2>
+                    <a href="{{ submission.code_file.url }}" download
+                       class="bg-slate-800 hover:bg-slate-700 text-emerald-400 text-xs font-semibold px-3 py-1.5 rounded-lg">
+                        📎 Download File
+                    </a>
+                </div>
+                {% if file_preview %}
+                    <pre class="rounded-xl overflow-x-auto border border-slate-800 text-sm"><code class="language-cpp">{{ file_preview }}</code></pre>
+                {% else %}
+                    <p class="text-xs text-slate-400">File berupa arsip (.zip). Silakan klik Download File untuk memeriksanya.</p>
+                {% endif %}
+            </div>
+        {% endif %}
+    </div>
+
+    <!-- Kolom Kanan: Form Penilaian Developer -->
+    <div>
+        <div class="bg-slate-900 border border-amber-500/40 rounded-2xl p-6 sticky top-24">
+            <div class="flex items-center gap-2 mb-4">
+                <span class="px-2 py-0.5 text-[10px] font-extrabold rounded bg-amber-400 text-slate-950">⚡ DEV</span>
+                <h2 class="text-lg font-bold text-white">Form Penilaian</h2>
+            </div>
+
+            <form method="post" class="space-y-4">
+                {% csrf_token %}
+                <div>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1">Status Review</label>
+                    <select name="status" class="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-sm">
+                        <option value="PENDING" {% if submission.status == 'PENDING' %}selected{% endif %}>Menunggu Review</option>
+                        <option value="REVISION" {% if submission.status == 'REVISION' %}selected{% endif %}>Perlu Revisi</option>
+                        <option value="REVIEWED" {% if submission.status == 'REVIEWED' %}selected{% endif %}>Selesai Dinilai</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1">Nilai (0 - 100)</label>
+                    <input type="number" name="score" min="0" max="100" value="{{ submission.score|default_if_none:'' }}"
+                           placeholder="Contoh: 90"
+                           class="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-sm">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1">Catatan Feedback untuk Peserta</label>
+                    <textarea name="feedback" rows="6"
+                              placeholder="Tulis pujian, masukan kerapian kode, atau bagian yang perlu direvisi..."
+                              class="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-sm">{{ submission.feedback }}</textarea>
+                </div>
+
+                <button type="submit"
+                        class="w-full bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-bold py-2.5 rounded-xl text-sm transition">
+                    Simpan Nilai &amp; Feedback
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

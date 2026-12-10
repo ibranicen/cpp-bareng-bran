@@ -1,0 +1,89 @@
+{% extends 'base.html' %}
+{% block title %}Panel Review Developer - C++ Bareng Bran{% endblock %}
+
+{% block content %}
+<div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6">
+    <div>
+        <span class="px-2 py-0.5 text-[11px] font-extrabold rounded bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950">
+            ⚡ DEV PANEL
+        </span>
+        <h1 class="text-3xl font-bold text-white mt-1">Review &amp; Penilaian Project</h1>
+    </div>
+    <a href="{% url 'project_list' %}" class="text-sm text-slate-300 hover:text-amber-400">
+        &larr; Kembali ke Daftar Project
+    </a>
+</div>
+
+<!-- Filter Status -->
+<div class="flex flex-wrap gap-2 mb-6 text-xs font-semibold">
+    <a href="?status=ALL"
+       class="px-3.5 py-2 rounded-lg border transition {% if status_filter == 'ALL' %}bg-indigo-600 text-white border-indigo-500{% else %}bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-600{% endif %}">
+        Semua ({{ counts.all }})
+    </a>
+    <a href="?status=PENDING"
+       class="px-3.5 py-2 rounded-lg border transition {% if status_filter == 'PENDING' %}bg-sky-600 text-white border-sky-500{% else %}bg-slate-900 text-sky-400 border-slate-800 hover:border-sky-500/50{% endif %}">
+        ⏳ Menunggu ({{ counts.pending }})
+    </a>
+    <a href="?status=REVISION"
+       class="px-3.5 py-2 rounded-lg border transition {% if status_filter == 'REVISION' %}bg-amber-600 text-white border-amber-500{% else %}bg-slate-900 text-amber-400 border-slate-800 hover:border-amber-500/50{% endif %}">
+        ⚠ Revisi ({{ counts.revision }})
+    </a>
+    <a href="?status=REVIEWED"
+       class="px-3.5 py-2 rounded-lg border transition {% if status_filter == 'REVIEWED' %}bg-emerald-600 text-white border-emerald-500{% else %}bg-slate-900 text-emerald-400 border-slate-800 hover:border-emerald-500/50{% endif %}">
+        ✓ Dinilai ({{ counts.reviewed }})
+    </a>
+</div>
+
+<!-- Tabel Daftar Kiriman -->
+<div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+    <div class="overflow-x-auto">
+        <table class="w-full text-left text-sm">
+            <thead class="bg-slate-950/60 text-xs uppercase text-slate-400 border-b border-slate-800">
+                <tr>
+                    <th class="px-6 py-3.5">Peserta</th>
+                    <th class="px-6 py-3.5">Project</th>
+                    <th class="px-6 py-3.5">Waktu Kirim</th>
+                    <th class="px-6 py-3.5">Status</th>
+                    <th class="px-6 py-3.5">Nilai</th>
+                    <th class="px-6 py-3.5 text-right">Aksi</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-800">
+                {% for sub in submissions %}
+                    <tr class="hover:bg-slate-800/40">
+                        <td class="px-6 py-4">
+                            <div class="font-semibold text-white">{{ sub.user.username }}</div>
+                            <div class="text-xs text-slate-400">{{ sub.user.email }}</div>
+                        </td>
+                        <td class="px-6 py-4 text-slate-200">{{ sub.project.title }}</td>
+                        <td class="px-6 py-4 text-xs text-slate-400">{{ sub.submitted_at|date:"d M Y, H:i" }}</td>
+                        <td class="px-6 py-4">
+                            <span class="px-2.5 py-1 rounded-full text-xs font-bold
+                                {% if sub.status == 'REVIEWED' %}bg-emerald-500/20 text-emerald-400
+                                {% elif sub.status == 'REVISION' %}bg-amber-500/20 text-amber-400
+                                {% else %}bg-sky-500/20 text-sky-400{% endif %}">
+                                {{ sub.get_status_display }}
+                            </span>
+                        </td>
+                        <td class="px-6 py-4 font-bold text-indigo-300">
+                            {% if sub.score is not None %}{{ sub.score }}/100{% else %}-{% endif %}
+                        </td>
+                        <td class="px-6 py-4 text-right">
+                            <a href="{% url 'review_detail' sub.id %}"
+                               class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs px-3.5 py-2 rounded-lg transition">
+                                Review &amp; Nilai
+                            </a>
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr>
+                        <td colspan="6" class="px-6 py-10 text-center text-slate-500">
+                            Belum ada kiriman project untuk filter ini.
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
