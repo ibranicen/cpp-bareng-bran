@@ -46,9 +46,56 @@
             <!-- Diisi oleh JavaScript -->
         </div>
 
+        <!-- Panel Pilihan Stiker (tersembunyi awalnya) -->
+        <div id="sticker-picker" class="hidden px-4 pt-3 pb-1 border-t border-slate-800 bg-slate-950/90">
+            <div class="flex items-center justify-between mb-2">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Pilih Stiker C++</span>
+                <button type="button" onclick="toggleStickerPicker()" class="text-xs text-slate-400 hover:text-white">Tutup ✕</button>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pb-2">
+                <button type="button" onclick="sendSticker('ac')" class="p-2.5 rounded-xl bg-slate-900 hover:bg-emerald-500/20 border border-slate-700 hover:border-emerald-500/50 text-center transition">
+                    <span class="text-2xl block">✅</span>
+                    <span class="text-[10px] font-bold text-emerald-400">AUTO-GRADER HIJAU</span>
+                </button>
+                <button type="button" onclick="sendSticker('semicolon')" class="p-2.5 rounded-xl bg-slate-900 hover:bg-rose-500/20 border border-slate-700 hover:border-rose-500/50 text-center transition">
+                    <span class="text-2xl block">💀</span>
+                    <span class="text-[10px] font-bold text-rose-400">LUPA TITIK KOMA ;</span>
+                </button>
+                <button type="button" onclick="sendSticker('coffee')" class="p-2.5 rounded-xl bg-slate-900 hover:bg-amber-500/20 border border-slate-700 hover:border-amber-500/50 text-center transition">
+                    <span class="text-2xl block">☕</span>
+                    <span class="text-[10px] font-bold text-amber-400">NGODING BEGADANG</span>
+                </button>
+                <button type="button" onclick="sendSticker('ggwp')" class="p-2.5 rounded-xl bg-slate-900 hover:bg-orange-500/20 border border-slate-700 hover:border-orange-500/50 text-center transition">
+                    <span class="text-2xl block">🔥</span>
+                    <span class="text-[10px] font-bold text-orange-400">GGWP BRO!</span>
+                </button>
+                <button type="button" onclick="sendSticker('debug')" class="p-2.5 rounded-xl bg-slate-900 hover:bg-sky-500/20 border border-slate-700 hover:border-sky-500/50 text-center transition">
+                    <span class="text-2xl block">🐛</span>
+                    <span class="text-[10px] font-bold text-sky-400">LAGI DEBUG...</span>
+                </button>
+                <button type="button" onclick="sendSticker('mindblown')" class="p-2.5 rounded-xl bg-slate-900 hover:bg-purple-500/20 border border-slate-700 hover:border-purple-500/50 text-center transition">
+                    <span class="text-2xl block">🤯</span>
+                    <span class="text-[10px] font-bold text-purple-400">OTAK NGEBUL</span>
+                </button>
+                <button type="button" onclick="sendSticker('gas')" class="p-2.5 rounded-xl bg-slate-900 hover:bg-indigo-500/20 border border-slate-700 hover:border-indigo-500/50 text-center transition">
+                    <span class="text-2xl block">🚀</span>
+                    <span class="text-[10px] font-bold text-indigo-400">GAS TERUS!</span>
+                </button>
+                <button type="button" onclick="sendSticker('segfault')" class="p-2.5 rounded-xl bg-slate-900 hover:bg-red-500/20 border border-slate-700 hover:border-red-500/50 text-center transition">
+                    <span class="text-2xl block">💥</span>
+                    <span class="text-[10px] font-bold text-red-400">SEGFAULT!</span>
+                </button>
+            </div>
+        </div>
+
         <!-- Form Kirim Pesan -->
-        <form id="chat-form" class="p-4 border-t border-slate-800 bg-slate-950/60 flex gap-3 items-end">
+        <form id="chat-form" class="p-4 border-t border-slate-800 bg-slate-950/60 flex gap-2.5 items-end">
             {% csrf_token %}
+            <button type="button" onclick="toggleStickerPicker()"
+                    class="px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-lg leading-none shrink-0 transition"
+                    title="Kirim Stiker">
+                😊
+            </button>
             <textarea id="chat-input" rows="1" required
                       placeholder="Tulis pesan di #{{ room_name }}... (Enter untuk kirim, Shift+Enter untuk baris baru)"
                       class="flex-grow bg-slate-800 border border-slate-700 focus:border-indigo-500 focus:outline-none rounded-xl px-4 py-2.5 text-sm text-white resize-none max-h-32"></textarea>
@@ -70,16 +117,43 @@
     const chatForm = document.getElementById('chat-form');
     const chatInput = document.getElementById('chat-input');
     const sendBtn = document.getElementById('send-btn');
+    const stickerPicker = document.getElementById('sticker-picker');
 
     const initialMessages = JSON.parse(document.getElementById('initial-messages-data').textContent);
     const renderedIds = new Set();
     let lastId = 0;
+
+    const STICKERS = {
+        ac: { emoji: '✅', label: 'AUTO-GRADER HIJAU!', color: 'text-emerald-400 border-emerald-500/40 bg-emerald-500/10' },
+        semicolon: { emoji: '💀', label: 'LUPA TITIK KOMA ;', color: 'text-rose-400 border-rose-500/40 bg-rose-500/10' },
+        coffee: { emoji: '☕', label: 'NGODING BEGADANG', color: 'text-amber-400 border-amber-500/40 bg-amber-500/10' },
+        ggwp: { emoji: '🔥', label: 'GGWP BRO!', color: 'text-orange-400 border-orange-500/40 bg-orange-500/10' },
+        debug: { emoji: '🐛', label: 'LAGI DEBUG...', color: 'text-sky-400 border-sky-500/40 bg-sky-500/10' },
+        mindblown: { emoji: '🤯', label: 'OTAK NGEBUL', color: 'text-purple-400 border-purple-500/40 bg-purple-500/10' },
+        gas: { emoji: '🚀', label: 'GAS TERUS!', color: 'text-indigo-400 border-indigo-500/40 bg-indigo-500/10' },
+        segfault: { emoji: '💥', label: 'SEGFAULT!', color: 'text-red-400 border-red-500/40 bg-red-500/10' },
+    };
 
     function escapeHtml(text) {
         const div = document.createElement('div');
         div.textContent = text;
         return div.innerHTML;
     }
+
+    function renderStickerHTML(code) {
+        const s = STICKERS[code];
+        if (!s) return '';
+        return `
+            <div class="inline-flex flex-col items-center px-5 py-3 rounded-2xl border ${s.color} mt-1">
+                <span class="text-4xl leading-none">${s.emoji}</span>
+                <span class="text-[11px] font-extrabold tracking-wide mt-1.5">${s.label}</span>
+            </div>
+        `;
+    }
+
+    window.toggleStickerPicker = function() {
+        stickerPicker.classList.toggle('hidden');
+    };
 
     function createMessageElement(msg) {
         const wrapper = document.createElement('div');
@@ -96,6 +170,11 @@
             bubbleClass = 'bg-slate-800/90 border border-slate-700 text-slate-100';
         }
 
+        const displayName = msg.display_name || msg.username;
+        const avatarHtml = (msg.avatar && msg.avatar.startsWith('data:image/'))
+            ? `<img src="${msg.avatar}" alt="Avatar" class="w-5 h-5 rounded-full object-cover border border-indigo-400/60">`
+            : `<span class="w-5 h-5 rounded-full bg-indigo-600/80 flex items-center justify-center text-[10px] font-bold text-white">${escapeHtml(msg.username.charAt(0).toUpperCase())}</span>`;
+
         const devBadge = msg.is_dev
             ? `<span class="px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider rounded bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950">⚡ DEV</span>`
             : '';
@@ -104,15 +183,20 @@
             ? `<button onclick="deleteMessage(${msg.id})" class="text-[10px] text-slate-500 hover:text-rose-400 ml-2 transition" title="Hapus pesan">Hapus</button>`
             : '';
 
+        const bodyContent = msg.sticker
+            ? renderStickerHTML(msg.sticker)
+            : `<p class="text-sm whitespace-pre-wrap break-words leading-relaxed">${escapeHtml(msg.message)}</p>`;
+
         wrapper.innerHTML = `
             <div class="max-w-[85%] sm:max-w-[75%] rounded-2xl px-4 py-3 ${bubbleClass}">
-                <div class="flex items-center gap-2 mb-1 flex-wrap">
-                    <span class="text-xs font-bold ${msg.is_dev ? 'text-amber-400' : 'text-indigo-300'}">${escapeHtml(msg.username)}</span>
+                <div class="flex items-center gap-2 mb-1.5 flex-wrap">
+                    ${avatarHtml}
+                    <span class="text-xs font-bold ${msg.is_dev ? 'text-amber-400' : 'text-indigo-300'}">${escapeHtml(displayName)}</span>
                     ${devBadge}
                     <span class="text-[10px] text-slate-400">${msg.date}, ${msg.time}</span>
                     ${deleteBtn}
                 </div>
-                <p class="text-sm whitespace-pre-wrap break-words leading-relaxed">${escapeHtml(msg.message)}</p>
+                ${bodyContent}
             </div>
         `;
         return wrapper;
@@ -152,7 +236,7 @@
         appendMessages(initialMessages, true);
     }
 
-    // Kirim pesan baru
+    // Kirim pesan teks
     async function handleSend() {
         const text = chatInput.value.trim();
         if (!text) return;
@@ -165,7 +249,7 @@
                     "Content-Type": "application/json",
                     "X-CSRFToken": "{{ csrf_token }}"
                 },
-                body: JSON.stringify({ message: text })
+                body: JSON.stringify({ message: text, sticker: "" })
             });
             const data = await resp.json();
             if (resp.ok && data.message) {
@@ -182,6 +266,29 @@
             chatInput.focus();
         }
     }
+
+    // Kirim stiker
+    window.sendSticker = async function(code) {
+        stickerPicker.classList.add('hidden');
+        try {
+            const resp = await fetch("{% url 'chat_send' room_name %}", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "X-CSRFToken": "{{ csrf_token }}"
+                },
+                body: JSON.stringify({ message: "", sticker: code })
+            });
+            const data = await resp.json();
+            if (resp.ok && data.message) {
+                appendMessages([data.message], true);
+            } else {
+                alert(data.error || "Gagal mengirim stiker.");
+            }
+        } catch (err) {
+            alert("Koneksi terputus. Coba lagi.");
+        }
+    };
 
     chatForm.addEventListener('submit', (e) => {
         e.preventDefault();

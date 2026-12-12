@@ -4,6 +4,7 @@ from django.contrib.auth.decorators import login_required
 from django.utils import timezone
 from .models import Module, Lesson, LessonProgress
 from challenges.models import ChallengeSubmission
+from accounts.models import UserProfile
 
 @login_required
 def course_list_view(request):
@@ -16,6 +17,14 @@ def course_list_view(request):
     total_lessons = Lesson.objects.count()
     completed_count = len(completed_ids)
     progress_percent = int((completed_count / total_lessons) * 100) if total_lessons > 0 else 0
+
+    # Tandai semua materi terbaru sudah dilihat (hilangkan titik merah)
+    latest_lesson = Lesson.objects.order_by('-id').first()
+    if latest_lesson:
+        UserProfile.objects.update_or_create(
+            user=request.user,
+            defaults={'last_seen_lesson_id': latest_lesson.id}
+        )
 
     context = {
         'modules': modules,
@@ -30,6 +39,12 @@ def course_list_view(request):
 @login_required
 def lesson_detail_view(request, slug):
     lesson = get_object_or_404(Lesson.objects.select_related('module'), slug=slug)
+
+    # Jika user langsung membuka materi baru lewat link, perbarui catatan terakhir dilihat
+    profile, _ = UserProfile.objects.get_or_create(user=request.user)
+    if lesson.id > profile.last_seen_lesson_id:
+        profile.last_seen_lesson_id = lesson.id
+        profile.save(update_fields=['last_seen_lesson_id'])
 
     # Render Markdown menjadi HTML (mendukung blok kode & tabel)
     content_html = markdown.markdown(
@@ -47,7 +62,6 @@ def lesson_detail_view(request, slug):
     prev_lesson = all_lessons[current_idx - 1] if current_idx > 0 else None
     next_lesson = all_lessons[current_idx + 1] if current_idx < len(all_lessons) - 1 else None
 
-    # Ambil challenge jika sudah dibuat untuk materi ini
     # Ambil challenge, status lulus, dan kode terakhir yang pernah dikirim user
     challenge = getattr(lesson, 'challenge', None)
     challenge_passed = False
