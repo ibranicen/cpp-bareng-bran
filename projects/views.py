@@ -3,6 +3,7 @@ from django.shortcuts import render, get_object_or_404, redirect
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from .models import FinalProject, ProjectSubmission
+from accounts.models import UserProfile
 
 
 def is_developer(user):
@@ -13,6 +14,14 @@ def is_developer(user):
 def project_list_view(request):
     """Menampilkan semua daftar task project akhir."""
     projects = FinalProject.objects.all().order_by('id')
+
+    # Tandai semua project terbaru sudah dilihat (hilangkan titik merah)
+    latest_project = FinalProject.objects.order_by('-id').first()
+    if latest_project:
+        UserProfile.objects.update_or_create(
+            user=request.user,
+            defaults={'last_seen_project_id': latest_project.id}
+        )
 
     # Ambil kiriman terbaru user untuk tiap project
     user_submissions = {}
@@ -39,6 +48,12 @@ def project_list_view(request):
 def project_detail_view(request, project_id):
     """Detail 1 task project + form submit kode C++ / upload file."""
     project = get_object_or_404(FinalProject, id=project_id)
+
+    # Jika user langsung membuka project baru lewat link, perbarui catatan terakhir dilihat
+    profile, _ = UserProfile.objects.get_or_create(user=request.user)
+    if project.id > profile.last_seen_project_id:
+        profile.last_seen_project_id = project.id
+        profile.save(update_fields=['last_seen_project_id'])
 
     if request.method == 'POST':
         code_text = request.POST.get('code_text', '').strip()

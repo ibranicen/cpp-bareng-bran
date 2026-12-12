@@ -1,16 +1,17 @@
-from django.db import models
-from django.contrib.auth.models import User
 import base64
 from io import BytesIO
 from PIL import Image
+from django.db import models
+from django.contrib.auth.models import User
 
-# Create your models here.
 
 def image_to_base64(image_file, max_size=(400, 400)):
     """Kompres foto JPG/PNG ke JPEG ringan lalu ubah jadi Base64 Data URI."""
     try:
+        if hasattr(image_file, 'seek'):
+            image_file.seek(0)
         img = Image.open(image_file)
-        if img.mode in ('RGBA', 'P'):
+        if img.mode != 'RGB':
             img = img.convert('RGB')
         img.thumbnail(max_size, Image.Resampling.LANCZOS)
         buffer = BytesIO()
@@ -20,6 +21,7 @@ def image_to_base64(image_file, max_size=(400, 400)):
     except Exception:
         return None
 
+
 class AllowedEmail(models.Model):
     email = models.EmailField(unique=True)
     is_active = models.BooleanField(default=True)
@@ -27,6 +29,7 @@ class AllowedEmail(models.Model):
 
     def __str__(self):
         return self.email
+
 
 class DeveloperProfile(models.Model):
     name = models.CharField(max_length=100, default="Bran")
@@ -52,7 +55,7 @@ class DeveloperProfile(models.Model):
             converted = image_to_base64(self.photo, max_size=(400, 400))
             if converted:
                 self.photo_base64 = converted
-                self.photo = None  # Tidak perlu simpan file ke disk Railway
+                self.photo = None
         super().save(*args, **kwargs)
 
     @property
@@ -64,6 +67,7 @@ class DeveloperProfile(models.Model):
 
     def __str__(self):
         return f"{self.name} - {self.role}"
+
 
 class MemberActivity(models.Model):
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='activity')
@@ -78,6 +82,7 @@ class MemberActivity(models.Model):
 
     def __str__(self):
         return f"{self.user.username} ({self.active_days} hari aktif)"
+
 
 class UserProfile(models.Model):
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='profile')
