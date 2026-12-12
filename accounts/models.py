@@ -1,4 +1,5 @@
 from django.db import models
+from django.contrib.auth.models import User
 
 # Create your models here.
 
@@ -32,3 +33,18 @@ class DeveloperProfile(models.Model):
 
     def __str__(self):
         return f"{self.name} - {self.role}"
+
+class MemberActivity(models.Model):
+    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='activity')
+    active_days = models.PositiveIntegerField(default=0)
+    activity_points = models.PositiveIntegerField(default=0)
+    extra_score = models.PositiveIntegerField(
+        default=0,
+        help_text="Skor tambahan dari Challenge C++ / nilai Project Akhir"
+    )
+    last_active_date = models.DateField(blank=True, null=True)
+    last_active = models.DateTimeField(blank=True, null=True)
+
+    def __str__(self):
+        return f"{self.user.username} ({self.active_days} hari aktif)"
+
